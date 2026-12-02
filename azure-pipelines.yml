@@ -1,0 +1,134 @@
+
+# 1. Trigger
+trigger:
+  - main
+
+# 2. Agent machine
+pool:
+  vmImage: 'ubuntu-latest'
+
+# 3. Pipeline stages
+stages:
+
+# -------------------------
+# BUILD STAGE
+# -------------------------
+- stage: Build
+  displayName: 'Build Application'
+
+  jobs:
+  - job: BuildJob
+    displayName: 'Build and Publish'
+
+    steps:
+    - script: |
+        echo "Building application..."
+        echo "Running tests..."
+      displayName: 'Build and Test'
+
+    - task: PublishPipelineArtifact@1
+      inputs:
+        targetPath: '$(Build.SourcesDirectory)'
+        artifact: 'drop'
+        publishLocation: 'pipeline'
+      displayName: 'Publish Build Artifact'
+
+
+# -------------------------
+# DEV STAGE
+# -------------------------
+- stage: DEV
+  displayName: 'Deploy to DEV'
+  dependsOn: Build
+
+  jobs:
+  - deployment: DeployDev
+    displayName: 'DEV Deployment'
+    environment: 'DEV'
+
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: current
+            artifact: drop
+
+          - script: |
+              echo "Deploying application to DEV"
+              echo "DEV deployment completed"
+            displayName: 'Deploy DEV'
+
+
+# -------------------------
+# UAT STAGE
+# -------------------------
+- stage: UAT
+  displayName: 'Deploy to UAT'
+  dependsOn: DEV
+
+  jobs:
+  - deployment: DeployUAT
+    displayName: 'UAT Deployment'
+    environment: 'UAT'
+
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: current
+            artifact: drop
+
+          - script: |
+              echo "Deploying application to UAT"
+              echo "UAT deployment completed"
+            displayName: 'Deploy UAT'
+
+
+# -------------------------
+# PRE STAGE
+# -------------------------
+- stage: PRE
+  displayName: 'Deploy to PRE'
+  dependsOn: UAT
+
+  jobs:
+  - deployment: DeployPRE
+    displayName: 'PRE Deployment'
+    environment: 'PRE'
+
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: current
+            artifact: drop
+
+          - script: |
+              echo "Deploying application to PRE"
+              echo "PRE deployment completed"
+            displayName: 'Deploy PRE'
+
+
+# -------------------------
+# PRD STAGE
+# -------------------------
+- stage: PRD
+  displayName: 'Deploy to Production'
+  dependsOn: PRE
+
+  jobs:
+  - deployment: DeployPRD
+    displayName: 'Production Deployment'
+    environment: 'PRD'
+
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - download: current
+            artifact: drop
+
+          - script: |
+              echo "Deploying application to PRD"
+              echo "Production deployment completed"
+            displayName: 'Deploy PRD'
